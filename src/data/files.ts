@@ -1,21 +1,22 @@
-import { SharePointService } from "../../generated";
+import { SITE_PATH, downloadFile, uploadToFolder } from "@/lib/sharepoint-rest";
 import { logConnectorFailure } from "@/lib/connector-safety";
 
-/** Site + folder that holds the uploaded due-diligence files. */
-export const SITE = "https://dycotrade.sharepoint.com/sites/eudr-due-diligence-c27357-d30acd";
-export const FOLDER = "/Shared Documents/EUDR-documenten";
+/** Folder (inside the site) that holds the uploaded due-diligence files. */
+const FOLDER = "/Shared Documents/EUDR-documenten";
 export const MAX_FILE = 25 * 1024 * 1024;
 
 const safe = (n: string) => n.replace(/[\\/:*?"<>|#%~&{}]+/g, "_").replace(/\s+/g, " ").trim().slice(-120) || "bestand";
 
-/** Uploads a file to the document library; returns the connector file id. */
+/** Uploads a file to the document library; returns the SharePoint file id. */
 export async function uploadFile(file: File): Promise<{ id: string; path: string } | null> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
-  // The connector transports binary bodies as bytes; the generated type says string.
-  const res = await SharePointService.CreateFile(SITE, FOLDER, `${stamp}_${safe(file.name)}`, bytes as unknown as string);
-  if (!res.success || !res.data?.Id) { logConnectorFailure("SharePointService.CreateFile", "action", res.error); return null; }
-  return { id: res.data.Id, path: res.data.Path ?? "" };
+  try {
+    return await uploadToFolder(`${SITE_PATH}${FOLDER}`, `${stamp}_${safe(file.name)}`, bytes);
+  } catch (error) {
+    logConnectorFailure("SharePoint file upload", "action", error);
+    return null;
+  }
 }
 
 function b64ToBytes(s: string): Uint8Array | null {
@@ -32,9 +33,12 @@ export function toBytes(v: unknown): Uint8Array | null {
 }
 /** Raw file content (unconverted) for the viewer, or null on failure. */
 export async function readFile(id: string): Promise<unknown> {
-  const res = await SharePointService.GetFileContent(SITE, id, false);
-  if (!res.success) { logConnectorFailure("SharePointService.GetFileContent", "action", res.error); return null; }
-  return res.data;
+  try {
+    return await downloadFile(id);
+  } catch (error) {
+    logConnectorFailure("SharePoint file download", "action", error);
+    return null;
+  }
 }
 export const kindOf = (name: string) => {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";

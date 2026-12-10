@@ -12,6 +12,7 @@ import { postAppMountedToCoworkParent } from "./lib/app-mounted-transport";
 import { startConnectorPolicyMonitor } from "./lib/connector-policy-monitor";
 import { ConnectorPolicyBanner } from "./components/connector-policy-banner";
 import { installPreviewCameraBridge } from "./lib/preview-camera-bridge";
+import { ensureSignedIn } from "./lib/msal";
 import "./index.css";
 
 // Before render, so a block on the first page's queries is not missed.
@@ -74,6 +75,17 @@ function MountSignal() {
     });
   }, []);
   return null;
+}
+
+// Microsoft Entra ID sign-in (MSAL). A redirect to the login page may happen
+// here; the app is only rendered once a signed-in account and tokens exist.
+try {
+  await ensureSignedIn();
+} catch (error) {
+  reportPrivateRuntimeError("[MSAL sign-in]", error);
+  document.getElementById("root")!.textContent =
+    "Aanmelden is mislukt. Ververs de pagina om opnieuw aan te melden.";
+  throw error;
 }
 
 createRoot(document.getElementById("root")!, {

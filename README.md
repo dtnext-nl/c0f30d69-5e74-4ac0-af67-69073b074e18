@@ -19,11 +19,8 @@ few surprises.
   provider-independent API supports stable-id marker collections, controlled
   app-owned selection, center/zoom/bounds commands, and plain viewport events.
 - **html2canvas-pro 2.4.2 + jsPDF 4.2.1** for bounded Canvas-style PDF capture of an app-owned screen or container, including modern CSS colors and a small backdrop bleed that preserves rounded edges and shadows (`unpdf` remains the existing-PDF extraction tool); the shared button bounds connector-neutral follow-up callbacks so a stalled save cannot wedge export
-- **@microsoft/managed-apps** — the connector runtime for an app that carries a
-  data-source binding (Dataverse, SharePoint, Excel, Office 365, SQL, …). The
-  name is an npm alias of `@microsoft/cmr-apps`, so the codegen's
-  `@microsoft/managed-apps/data` imports and the template's own imports load
-  one SDK copy.
+- **@azure/msal-browser** — Microsoft Entra ID sign-in (redirect flow) and token acquisition for SharePoint REST and Microsoft Graph. See `src/lib/msal.ts`; SharePoint calls live in `src/lib/sharepoint-rest.ts`.
+- **@microsoft/managed-apps** — still used for the iframe app/telemetry helpers (`/app`, `/telemetry`). Its connector auth and data runtime is no longer used.
 
 ## Scripts
 

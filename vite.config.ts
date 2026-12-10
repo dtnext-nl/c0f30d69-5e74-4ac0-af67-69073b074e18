@@ -293,23 +293,10 @@ export default defineConfig(({ mode }) => {
         "@dnd-kit/sortable",
         "@dnd-kit/utilities",
         // Managed Apps iframe SDK — only subpath exports exist, no bare
-        // `.` entry in the package's `exports` field (verified against
-        // node_modules/@microsoft/managed-apps/package.json — keys are
-        // `./app`, `./auth`, `./data`, and `./telemetry`).
-        // Listing the bare specifier here would cause `vite optimize`
-        // to fail with "'.' is not exported under [...]".  Pinning the
-        // `/data` subpath instead — what the managed-apps connector
-        // codegen emits imports from (`@microsoft/managed-apps/data`) —
-        // forces the prebundle at dev-server startup so the iframe's
-        // first `/data` import is served from `.vite-cache/deps/` rather
-        // than triggering a cold on-demand prebundle behind the upstream
-        // proxy's read deadline (same rationale as the TanStack pins
-        // below).
-        "@microsoft/managed-apps/data",
-        // `/app` (getContext) is imported by the dashboard CopyLinkButton and,
-        // with `/auth`, on demand by the query cache (src/lib/query-cache.ts).
+        // `.` entry in the package's `exports` field. `/app` (getContext) is
+        // imported by the dashboard CopyLinkButton. Listing the bare specifier
+        // would make `vite optimize` fail with "'.' is not exported under [...]".
         "@microsoft/managed-apps/app",
-        "@microsoft/managed-apps/auth",
         "@zxing/library",
         "leaflet",
         "html2canvas-pro",

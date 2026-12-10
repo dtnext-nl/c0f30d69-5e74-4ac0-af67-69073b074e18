@@ -25,6 +25,7 @@ import { useSyncExternalStore } from "react";
 import type { Query, QueryCacheNotifyEvent, QueryClient } from "@tanstack/react-query";
 import { isConnectorPolicyBlock } from "./connector-error";
 import { isConnectorPolicyBlocked, subscribeConnectorPolicyBlock } from "./connector-policy-monitor";
+import { APP_CLIENT_ID, getAccount } from "./msal";
 
 const SCHEMA_VERSION = "1";
 const DB_PREFIX = "aether-query-cache:";
@@ -369,12 +370,8 @@ async function boot(rt: Runtime, buildIdSource: string | Promise<string>): Promi
 }
 
 async function defaultIdentity(): Promise<CacheIdentity> {
-  const [{ getUser }, { getContext }] = await Promise.all([
-    import("@microsoft/managed-apps/auth"),
-    import("@microsoft/managed-apps/app"),
-  ]);
-  const [user, context] = await Promise.all([getUser(), getContext()]);
-  return { tenantId: user.tenantId, objectId: user.objectId, appId: context.app.appId };
+  const account = getAccount();
+  return { tenantId: account.tenantId ?? "", objectId: account.localAccountId, appId: APP_CLIENT_ID };
 }
 
 async function defaultSha256(text: string): Promise<string> {
@@ -535,10 +532,7 @@ export interface DiscardDeps {
 
 const DEFAULT_DISCARD_DEPS: DiscardDeps = {
   listStores: listStoreNames,
-  getAppId: async () => {
-    const { getContext } = await import("@microsoft/managed-apps/app");
-    return (await getContext()).app.appId;
-  },
+  getAppId: async () => APP_CLIENT_ID,
   deleteStore: deleteStoreByName,
   log: (message) => console.info(message),
 };

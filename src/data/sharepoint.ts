@@ -1,11 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import type { IOperationResult } from "@microsoft/managed-apps/data";
-import {
-  Auditlog_c27357Service, Bedrijfsgegevens_c27357Service, Concessies_c27357Service, Controles_c27357Service, EvidencePacks_c27357Service, Risicos_c27357Service, Routes_c27357Service, Toewijzingen_c27357Service, Vrijgaven_c27357Service, Zendingen_c27357Service, Zendingregels_c27357Service, Documenten_c27357Service, Documentvereisten_c27357Service, Gebruikers_c27357Service, Gebruikersrollen_c27357Service, Houtsoorten_c27357Service, Ketenpartnerrollen_c27357Service, Landen_c27357Service, KapvakHoutsoorten_c27357Service, Kapvakken_c27357Service,
-  Ketenpartners_c27357Service, Kwalificaties_c27357Service, Leveranciers_c27357Service, OperationeleJaren_c27357Service,
-} from "../../generated";
-import type { IGetAllOptions } from "../../generated/models/CommonModels";
+import { listService, type ListService } from "@/lib/sharepoint-rest";
 import { logConnectorFailure } from "@/lib/connector-safety";
 import { toast } from "sonner";
 import { getIdentity } from "./identity";
@@ -14,12 +9,7 @@ import { actionOf, diffData, seal, type AuditChange, type AuditDraft, type Audit
 import { ALL_PERMS, SCOPES, TEST_COLLS, companyOf, type Data, type DocStatus, type PackItem, type Perm, type Scope, type YN } from "./eudr";
 
 type Row = Record<string, unknown>;
-interface Svc {
-  getAll(o?: IGetAllOptions): Promise<IOperationResult<Row[]>>;
-  create(r: Row): Promise<IOperationResult<Row>>;
-  update(id: string, f: Row): Promise<IOperationResult<Row>>;
-  delete(id: string): Promise<void>;
-}
+type Svc = ListService;
 type Coll = "company" | "uroles" | "users" | "countries" | "species" | "roles" | "reqs" | "suppliers" | "partners" | "concessions" | "ops" | "areas" | "areaSpecies" | "docs" | "quals" | "shipments" | "shipLines" | "allocs" | "routes" | "controls" | "risks" | "packs" | "releases";
 interface Adapter { coll: Coll; op: string; svc: Svc; key: string; toItem(r: Row): { id: string } | null; toWrite(x: never): Row }
 
@@ -38,28 +28,28 @@ const items = (v: unknown): PackItem[] => {
 
 const A = (a: Adapter) => a;
 const ADAPTERS: Adapter[] = [
-  A({ coll: "company", op: "Bedrijfsgegevens_c27357Service", svc: Bedrijfsgegevens_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "company", op: "Bedrijfsgegevens_c27357Service", svc: listService("Bedrijfsgegevens-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), name: str(r.Title), address: str(r.Address), postal: str(r.PostalCode), city: str(r.City), country: str(r.Country),
       reg: str(r.RegNo), vat: str(r.VatNo), eori: str(r.EORI), contact: str(r.Contact), email: str(r.Email), phone: str(r.Phone), web: str(r.Website), markTest: bool(r.MarkNewAsTest) } : null),
     toWrite: (x: Data["company"][number]) => ({ Title: x.name, Code: x.id, Address: x.address, PostalCode: x.postal, City: x.city, Country: x.country, RegNo: x.reg,
       VatNo: x.vat, EORI: x.eori, Contact: x.contact, Email: x.email, Phone: x.phone, Website: x.web, MarkNewAsTest: x.markTest }) }),
-  A({ coll: "uroles", op: "Gebruikersrollen_c27357Service", svc: Gebruikersrollen_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "uroles", op: "Gebruikersrollen_c27357Service", svc: listService("Gebruikersrollen-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), name: str(r.Title), desc: str(r.Description),
       perms: str(r.Permissions).split(",").map((p) => p.trim()).filter((p): p is Perm => (ALL_PERMS as string[]).includes(p)), active: bool(r.Active) } : null),
     toWrite: (x: Data["uroles"][number]) => ({ Title: x.name, Code: x.id, Description: x.desc, Permissions: x.perms.join(","), Active: x.active }) }),
-  A({ coll: "users", op: "Gebruikers_c27357Service", svc: Gebruikers_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "users", op: "Gebruikers_c27357Service", svc: listService("Gebruikers-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), name: str(r.Title), email: str(r.Email), role: str(r.RoleId), active: bool(r.Active) } : null),
     toWrite: (x: Data["users"][number]) => ({ Title: x.name, Code: x.id, Email: x.email, RoleId: x.role, Active: x.active }) }),
-  A({ coll: "countries", op: "Landen_c27357Service", svc: Landen_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "countries", op: "Landen_c27357Service", svc: listService("Landen-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), name: str(r.Title), active: bool(r.Active) } : null),
     toWrite: (c: Data["countries"][number]) => ({ Title: c.name, Code: c.id, Active: c.active }) }),
-  A({ coll: "species", op: "Houtsoorten_c27357Service", svc: Houtsoorten_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "species", op: "Houtsoorten_c27357Service", svc: listService("Houtsoorten-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), trade: str(r.Title), sci: str(r.ScientificName), cn: str(r.CNCode), active: bool(r.Active) } : null),
     toWrite: (x: Data["species"][number]) => ({ Title: x.trade, Code: x.id, ScientificName: x.sci, CNCode: x.cn, Active: x.active }) }),
-  A({ coll: "roles", op: "Ketenpartnerrollen_c27357Service", svc: Ketenpartnerrollen_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "roles", op: "Ketenpartnerrollen_c27357Service", svc: listService("Ketenpartnerrollen-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), name: str(r.Title), holder: bool(r.IsHolder), noPrev: bool(r.NoPrevAllowed), noNext: bool(r.NoNextAllowed), active: bool(r.Active) } : null),
     toWrite: (x: Data["roles"][number]) => ({ Title: x.name, Code: x.id, IsHolder: x.holder, NoPrevAllowed: x.noPrev, NoNextAllowed: x.noNext, Active: x.active }) }),
-  A({ coll: "reqs", op: "Documentvereisten_c27357Service", svc: Documentvereisten_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "reqs", op: "Documentvereisten_c27357Service", svc: listService("Documentvereisten-c27357"), key: "Code",
     toItem: (r) => {
       const sc = str(r.Scope) as Scope;
       return str(r.Code) && SCOPES.includes(sc) ? { id: str(r.Code), name: str(r.Title), scope: sc, country: str(r.Country), role: str(r.RoleId),
@@ -67,7 +57,7 @@ const ADAPTERS: Adapter[] = [
     },
     toWrite: (x: Data["reqs"][number]) => ({ Title: x.name, Code: x.id, Scope: x.scope, Country: x.country, RoleId: x.role, Mandatory: x.mand,
       ValidityRequired: x.valReq, FileTypes: x.types.join(","), Active: x.active }) }),
-  A({ coll: "suppliers", op: "Leveranciers_c27357Service", svc: Leveranciers_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "suppliers", op: "Leveranciers_c27357Service", svc: listService("Leveranciers-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? {
       id: str(r.Code), name: str(r.Title), country: str(r.Country), reg: str(r.RegNo), tax: str(r.TaxNo), address: str(r.Address), city: str(r.City),
       contact: str(r.Contact), email: str(r.Email), phone: str(r.Phone), comp: str(r.ComplianceEmail),
@@ -79,58 +69,58 @@ const ADAPTERS: Adapter[] = [
       Phone: s.phone, ComplianceEmail: s.comp, ProductionCountries: s.prod.join(","), IsProducer: s.isProducer, OwnsConcessions: s.ownsConc,
       ProcessesWood: s.processes, ChainKnown: s.chainKnown, GeoAvailable: s.geo,
     }) }),
-  A({ coll: "partners", op: "Ketenpartners_c27357Service", svc: Ketenpartners_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "partners", op: "Ketenpartners_c27357Service", svc: listService("Ketenpartners-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), sup: str(r.SupplierCode), name: str(r.Title), role: str(r.RoleId), country: str(r.Country), reg: str(r.RegNo),
       no: str(r.PartnerNo), prev: str(r.PrevCode), next: str(r.NextCode) } : null),
     toWrite: (p: Data["partners"][number]) => ({ Title: p.name, Code: p.id, SupplierCode: p.sup, RoleId: p.role, Country: p.country, RegNo: p.reg, PartnerNo: p.no, PrevCode: p.prev, NextCode: p.next }) }),
-  A({ coll: "concessions", op: "Concessies_c27357Service", svc: Concessies_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "concessions", op: "Concessies_c27357Service", svc: listService("Concessies-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), holder: str(r.HolderCode), no: str(r.Title), country: str(r.Country), region: str(r.Region), ha: num(r.Hectares), from: str(r.ValidFrom), to: str(r.ValidTo) } : null),
     toWrite: (c: Data["concessions"][number]) => ({ Title: c.no, Code: c.id, HolderCode: c.holder, Country: c.country, Region: c.region, Hectares: c.ha, ValidFrom: c.from, ValidTo: c.to }) }),
-  A({ coll: "ops", op: "OperationeleJaren_c27357Service", svc: OperationeleJaren_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "ops", op: "OperationeleJaren_c27357Service", svc: listService("OperationeleJaren-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), con: str(r.ConcessionCode), year: num(r.Year) ?? 0, pao: str(r.PAO), from: str(r.ValidFrom), to: str(r.ValidTo) } : null),
     toWrite: (o: Data["ops"][number]) => ({ Title: String(o.year), Code: o.id, ConcessionCode: o.con, Year: o.year, PAO: o.pao, ValidFrom: o.from, ValidTo: o.to }) }),
-  A({ coll: "areas", op: "Kapvakken_c27357Service", svc: Kapvakken_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "areas", op: "Kapvakken_c27357Service", svc: listService("Kapvakken-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), op: str(r.OpYearCode), code: str(r.Title), aac: str(r.AAC), ha: num(r.Hectares) } : null),
     toWrite: (a: Data["areas"][number]) => ({ Title: a.code, Code: a.id, OpYearCode: a.op, AAC: a.aac, Hectares: a.ha }) }),
-  A({ coll: "areaSpecies", op: "KapvakHoutsoorten_c27357Service", svc: KapvakHoutsoorten_c27357Service as unknown as Svc, key: "Title",
+  A({ coll: "areaSpecies", op: "KapvakHoutsoorten_c27357Service", svc: listService("KapvakHoutsoorten-c27357"), key: "Title",
     toItem: (r) => (str(r.Title) ? { id: str(r.Title), area: str(r.AreaCode), sp: str(r.SpeciesId), vol: num(r.Volume) ?? 0 } : null),
     toWrite: (x: Data["areaSpecies"][number]) => ({ Title: x.id, AreaCode: x.area, SpeciesId: x.sp, Volume: x.vol }) }),
-  A({ coll: "docs", op: "Documenten_c27357Service", svc: Documenten_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "docs", op: "Documenten_c27357Service", svc: listService("Documenten-c27357"), key: "Code",
     toItem: (r) => {
       const st = str(r.Status);
       return str(r.Code) ? { id: str(r.Code), req: str(r.RequirementId), ent: str(r.EntityCode), file: str(r.Title), no: str(r.DocNumber), validTo: str(r.ValidTo),
         status: (st === "Goedgekeurd" || st === "Afgekeurd" ? st : "Geüpload") as DocStatus, by: str(r.ReviewedBy), reason: str(r.RejectReason), fileId: str(r.FileId) } : null;
     },
     toWrite: (d: Data["docs"][number]) => ({ Title: d.file, Code: d.id, RequirementId: d.req, EntityCode: d.ent, DocNumber: d.no, ValidTo: d.validTo, Status: d.status, ReviewedBy: d.by, RejectReason: d.reason, FileId: d.fileId }) }),
-  A({ coll: "quals", op: "Kwalificaties_c27357Service", svc: Kwalificaties_c27357Service as unknown as Svc, key: "Title",
+  A({ coll: "quals", op: "Kwalificaties_c27357Service", svc: listService("Kwalificaties-c27357"), key: "Title",
     toItem: (r) => (str(r.Title) ? { id: str(r.Title), sup: str(r.SupplierCode), prep: str(r.PreparedBy), appr: str(r.ApprovedBy), on: str(r.ApprovedOn), to: str(r.ValidTo), current: r.IsCurrent === true, note: str(r.Note) } : null),
     toWrite: (q: Data["quals"][number]) => ({ Title: q.id, SupplierCode: q.sup, PreparedBy: q.prep, ApprovedBy: q.appr, ApprovedOn: q.on, ValidTo: q.to, IsCurrent: q.current, Note: q.note }) }),
-  A({ coll: "shipments", op: "Zendingen_c27357Service", svc: Zendingen_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "shipments", op: "Zendingen_c27357Service", svc: listService("Zendingen-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), sup: str(r.SupplierCode), ref: str(r.Title), country: str(r.Country), etd: str(r.ETD), eta: str(r.ETA), pol: str(r.POL), pod: str(r.POD), mode: str(r.Mode), vessel: str(r.Vessel),
       ddsRef: str(r.DdsReference), ddsVer: str(r.DdsVerification), ddsOn: str(r.DdsSubmittedOn), ddsSt: str(r.DdsStatus), ddsNote: str(r.DdsNote), ddsBy: str(r.DdsRecordedBy), ddsAt: str(r.DdsRecordedOn) } : null),
     toWrite: (x: Data["shipments"][number]) => ({ Title: x.ref, Code: x.id, SupplierCode: x.sup, Country: x.country, ETD: x.etd, ETA: x.eta, POL: x.pol, POD: x.pod, Mode: x.mode, Vessel: x.vessel,
       DdsReference: x.ddsRef ?? "", DdsVerification: x.ddsVer ?? "", DdsSubmittedOn: x.ddsOn ?? "", DdsStatus: x.ddsSt ?? "", DdsNote: x.ddsNote ?? "", DdsRecordedBy: x.ddsBy ?? "", DdsRecordedOn: x.ddsAt ?? "" }) }),
-  A({ coll: "shipLines", op: "Zendingregels_c27357Service", svc: Zendingregels_c27357Service as unknown as Svc, key: "Title",
+  A({ coll: "shipLines", op: "Zendingregels_c27357Service", svc: listService("Zendingregels-c27357"), key: "Title",
     toItem: (r) => (str(r.Title) ? { id: str(r.Title), ship: str(r.ShipmentCode), sp: str(r.SpeciesId), vol: num(r.Volume) ?? 0 } : null),
     toWrite: (x: Data["shipLines"][number]) => ({ Title: x.id, ShipmentCode: x.ship, SpeciesId: x.sp, Volume: x.vol }) }),
-  A({ coll: "allocs", op: "Toewijzingen_c27357Service", svc: Toewijzingen_c27357Service as unknown as Svc, key: "Title",
+  A({ coll: "allocs", op: "Toewijzingen_c27357Service", svc: listService("Toewijzingen-c27357"), key: "Title",
     toItem: (r) => (str(r.Title) ? { id: str(r.Title), line: str(r.LineCode), area: str(r.AreaCode), vol: num(r.Volume) ?? 0 } : null),
     toWrite: (x: Data["allocs"][number]) => ({ Title: x.id, LineCode: x.line, AreaCode: x.area, Volume: x.vol }) }),
-  A({ coll: "routes", op: "Routes_c27357Service", svc: Routes_c27357Service as unknown as Svc, key: "Title",
+  A({ coll: "routes", op: "Routes_c27357Service", svc: listService("Routes-c27357"), key: "Title",
     toItem: (r) => (str(r.Title) ? { id: str(r.Title), ship: str(r.ShipmentCode), partner: str(r.PartnerCode), seq: num(r.Seq) ?? 1 } : null),
     toWrite: (x: Data["routes"][number]) => ({ Title: x.id, ShipmentCode: x.ship, PartnerCode: x.partner, Seq: x.seq }) }),
-  A({ coll: "controls", op: "Controles_c27357Service", svc: Controles_c27357Service as unknown as Svc, key: "Title",
+  A({ coll: "controls", op: "Controles_c27357Service", svc: listService("Controles-c27357"), key: "Title",
     toItem: (r) => (str(r.Title) && (r.Result === "OK" || r.Result === "Issue") ? { id: str(r.Title), ship: str(r.ShipmentCode), type: str(r.ControlType), result: r.Result, note: str(r.Note), by: str(r.AssessedBy), on: str(r.AssessedOn) } : null),
     toWrite: (x: Data["controls"][number]) => ({ Title: x.id, ShipmentCode: x.ship, ControlType: x.type, Result: x.result, Note: x.note, AssessedBy: x.by, AssessedOn: x.on }) }),
-  A({ coll: "risks", op: "Risicos_c27357Service", svc: Risicos_c27357Service as unknown as Svc, key: "Code",
+  A({ coll: "risks", op: "Risicos_c27357Service", svc: listService("Risicos-c27357"), key: "Code",
     toItem: (r) => (str(r.Code) ? { id: str(r.Code), ship: str(r.ShipmentCode), title: str(r.Title), ctl: str(r.ControlType), desc: str(r.Description), status: r.Status === "Gesloten" ? "Gesloten" : "Open",
       by: str(r.RaisedBy), on: str(r.RaisedOn), measure: str(r.Measure), closeNote: str(r.CloseNote), closedBy: str(r.ClosedBy), closedOn: str(r.ClosedOn) } : null),
     toWrite: (x: Data["risks"][number]) => ({ Title: x.title, Code: x.id, ShipmentCode: x.ship, ControlType: x.ctl, Description: x.desc, Status: x.status, RaisedBy: x.by, RaisedOn: x.on,
       Measure: x.measure, CloseNote: x.closeNote, ClosedBy: x.closedBy, ClosedOn: x.closedOn }) }),
-  A({ coll: "packs", op: "EvidencePacks_c27357Service", svc: EvidencePacks_c27357Service as unknown as Svc, key: "Title",
+  A({ coll: "packs", op: "EvidencePacks_c27357Service", svc: listService("EvidencePacks-c27357"), key: "Title",
     toItem: (r) => (str(r.Title) ? { id: str(r.Title), ship: str(r.ShipmentCode), on: str(r.FrozenOn), by: str(r.FrozenBy), items: items(r.Items) } : null),
     toWrite: (x: Data["packs"][number]) => ({ Title: x.id, ShipmentCode: x.ship, FrozenOn: x.on, FrozenBy: x.by, Items: JSON.stringify(x.items) }) }),
-  A({ coll: "releases", op: "Vrijgaven_c27357Service", svc: Vrijgaven_c27357Service as unknown as Svc, key: "Title",
+  A({ coll: "releases", op: "Vrijgaven_c27357Service", svc: listService("Vrijgaven-c27357"), key: "Title",
     toItem: (r) => (str(r.Title) ? { id: str(r.Title), ship: str(r.ShipmentCode), prep: str(r.PreparedBy), appr: str(r.ApprovedBy), on: str(r.ReleasedOn), current: bool(r.IsCurrent), pack: str(r.PackCode), note: str(r.Note) } : null),
     toWrite: (x: Data["releases"][number]) => ({ Title: x.id, ShipmentCode: x.ship, PreparedBy: x.prep, ApprovedBy: x.appr, ReleasedOn: x.on, IsCurrent: x.current, PackCode: x.pack, Note: x.note }) }),
 ];
@@ -266,7 +256,7 @@ async function persist(cur: Loaded, next: Data, onProgress?: Progress): Promise<
 }
 
 /* ---------- audit log (append-only, hash-chained) ---------- */
-const AuditSvc = Auditlog_c27357Service as unknown as Svc;
+const AuditSvc: Svc = listService("Auditlog-c27357");
 export const AQK = ["eudr", "audit", "c27357", "v1"] as const;
 const EMPTY_LABEL = "\u2014";
 const changesOf = (v: unknown): AuditChange[] => {

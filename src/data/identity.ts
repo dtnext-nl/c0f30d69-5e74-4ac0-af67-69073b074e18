@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Office365UsersService } from "../../generated";
-import { logConnectorFailure } from "@/lib/connector-safety";
+import { getAccessToken, getAccount } from "@/lib/msal";
 
 /** The signed-in Microsoft Entra ID account, confirmed by the directory (not chosen in the app). */
 export interface Identity { objectId: string; name: string; email: string; upn: string }
@@ -11,19 +10,17 @@ export const getIdentity = () => verified;
 
 /** Reads the Entra ID sign-in and the directory profile; both must name the same account. */
 export async function resolveIdentity(): Promise<Identity> {
-  const { getUser } = await import("@microsoft/managed-apps/auth");
-  const user = await getUser();
-  const res = await Office365UsersService.MyProfile_V2("id,mail,userPrincipalName,displayName");
-  if (!res.success || !res.data) {
-    logConnectorFailure("Office365UsersService.MyProfile_V2", "action", res.error);
-    throw new Error("Je profiel kon niet worden opgehaald.");
-  }
-  const p = res.data;
-  if (!user.objectId || !p.id || p.id.toLowerCase() !== user.objectId.toLowerCase()) throw new Error("De aanmelding en het profiel horen niet bij hetzelfde account.");
+  const account = getAccount();
+  const token = await getAccessToken("graph");
+  const res = await fetch("https://graph.microsoft.com/v1.0/me?$select=id,mail,userPrincipalName,displayName", { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error("Je profiel kon niet worden opgehaald.");
+  const p = (await res.json()) as { id?: string; mail?: string | null; userPrincipalName?: string | null; displayName?: string | null };
+  const objectId = account.localAccountId;
+  if (!p.id || !objectId || p.id.toLowerCase() !== objectId.toLowerCase()) throw new Error("De aanmelding en het profiel horen niet bij hetzelfde account.");
   const upn = (p.userPrincipalName ?? "").trim().toLowerCase();
   const email = (p.mail ?? "").trim().toLowerCase() || upn;
   if (!email) throw new Error("Je account heeft geen e-mailadres.");
-  verified = { objectId: user.objectId, name: (p.displayName || user.fullName || email).trim(), email, upn };
+  verified = { objectId, name: (p.displayName || account.name || email).trim(), email, upn };
   return verified;
 }
 
