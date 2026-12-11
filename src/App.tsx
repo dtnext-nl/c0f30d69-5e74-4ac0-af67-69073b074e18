@@ -31,6 +31,10 @@ import { AppShortcutProvider } from "@/components/shortcut-provider";
 // through to runtime derivation. This avoids ad-hoc substring blacklists ever
 // drifting out of date against Vite normalization changes.
 function getRouterBasename(): string {
+  // Built with an absolute root base (`npm run build:azure`, VITE_BASE=/):
+  // the app is hosted at the domain root, e.g. on Azure App Service, so every
+  // pathname is a route and none of it is a mount prefix.
+  if (import.meta.env.BASE_URL === "/") return "/";
   const buildBase = import.meta.env.BASE_URL.replace(/\/$/, "");
   if (
     buildBase &&

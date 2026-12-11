@@ -1,0 +1,5 @@
+{
+    "appService.defaultWebAppToDeploy": "/subscriptions/6f501911-cc0d-4270-b213-21dd83057558/resourceGroups/grootlemmer/providers/Microsoft.Web/sites/eudr-grootlemmer",
+    "appService.deploySubpath": "dist",
+    "appService.preDeployTask": "npm: build:azure"
+}
