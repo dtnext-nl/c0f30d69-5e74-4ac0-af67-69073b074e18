@@ -3,8 +3,6 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, searchForWorkspaceRoot } from "vite";
 import type { Plugin } from "vite";
-import aetherSdkImageFix from "./aether-sdk-imagefix";
-import aetherSdkSqlFix from "./aether-sdk-sqlfix";
 import { aetherBuildId } from "./vite-build-id";
 import devReloadSSE from "./vite-dev-reload";
 
@@ -113,7 +111,7 @@ export default defineConfig(({ mode }) => {
   console.log(`[vite.config] mode=${mode} envDir=${envDir} base=${base} reload=sse`);
 
   return {
-    plugins: [aetherSdkSqlFix(), aetherSdkImageFix(), aetherBuildId(), react(), tailwindcss(), devReloadSSE(), devWsMute()],
+    plugins: [aetherBuildId(), react(), tailwindcss(), devReloadSSE(), devWsMute()],
     base,
     // 3D model files are binary assets Vite does not know by default; without
     // this, `import url from "@/assets/model.glb"` fails in import-analysis.
@@ -292,11 +290,6 @@ export default defineConfig(({ mode }) => {
         "@dnd-kit/core",
         "@dnd-kit/sortable",
         "@dnd-kit/utilities",
-        // Managed Apps iframe SDK — only subpath exports exist, no bare
-        // `.` entry in the package's `exports` field. `/app` (getContext) is
-        // imported by the dashboard CopyLinkButton. Listing the bare specifier
-        // would make `vite optimize` fail with "'.' is not exported under [...]".
-        "@microsoft/managed-apps/app",
         "@zxing/library",
         "leaflet",
         "html2canvas-pro",

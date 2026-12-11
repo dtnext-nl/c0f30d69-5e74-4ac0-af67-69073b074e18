@@ -1,10 +1,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  connectorErrorMessage,
-  isConnectorPolicyBlock,
-} from "@/lib/connector-error";
+import { connectorErrorMessage } from "@/lib/connector-error";
 import { cn } from "@/lib/utils";
 
 // Designed empty / error / loading states. Use these so every zero-data,
@@ -83,12 +80,10 @@ export function ConnectorErrorState({
   action?: ReactNode;
   className?: string;
 }) {
-  const blocked = isConnectorPolicyBlock(error);
   return (
     <ErrorState
-      title={blocked ? "Blocked by your organization's policy" : undefined}
       description={connectorErrorMessage(error, connector)}
-      action={blocked ? undefined : action}
+      action={action}
       className={className}
     />
   );

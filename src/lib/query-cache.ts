@@ -23,8 +23,6 @@
  */
 import { useSyncExternalStore } from "react";
 import type { Query, QueryCacheNotifyEvent, QueryClient } from "@tanstack/react-query";
-import { isConnectorPolicyBlock } from "./connector-error";
-import { isConnectorPolicyBlocked, subscribeConnectorPolicyBlock } from "./connector-policy-monitor";
 import { APP_CLIENT_ID, getAccount } from "./msal";
 
 const SCHEMA_VERSION = "1";
@@ -93,9 +91,6 @@ export interface QueryCacheDeps {
   now(): number;
   sha256(text: string): Promise<string>;
   newStamp(): string;
-  isPolicyBlocked(): boolean;
-  /** Calls `listener` when the connector policy monitor sees a block. */
-  onPolicyBlocked(listener: () => void): () => void;
   /** Deletes every query-cache database in this origin: the wipe of last resort. */
   deleteAllStores(): Promise<void>;
   log(message: string): void;
@@ -150,12 +145,10 @@ function isPersisted(query: Query): boolean {
 }
 
 // Connector errors are plain objects with a numeric `status`, sometimes
-// wrapped as a `cause` (the shape query-client.ts's isTransient reads). A
-// policy block is whatever connector-error.ts's isConnectorPolicyBlock says it is.
+// wrapped as a `cause` (the shape query-client.ts's isTransient reads).
 export function isAccessLoss(error: unknown, depth = 0): boolean {
   if (typeof error === "string") return ACCESS_LOSS_TEXT.test(error);
   if (!error || typeof error !== "object" || depth > 3) return false;
-  if (depth === 0 && isConnectorPolicyBlock(error)) return true;
   const { status, statusCode, message, cause } = error as Record<string, unknown>;
   let coded = false;
   for (const value of [status, statusCode]) {
@@ -291,10 +284,6 @@ function save(rt: Runtime, query: Query): void {
 }
 
 function onEvent(rt: Runtime, event: QueryCacheNotifyEvent): void {
-  if (rt.deps.isPolicyBlocked()) {
-    turnOff(rt, "connector blocked", true);
-    return;
-  }
   if (event.type === "added") {
     const { query } = event;
     if (isPersisted(query)) queueMicrotask(() => restore(rt, query));
@@ -334,7 +323,6 @@ async function boot(rt: Runtime, buildIdSource: string | Promise<string>): Promi
   const { deps } = rt;
   const buildId = await withTimeout(Promise.resolve(buildIdSource), deps.buildIdTimeoutMs);
   if (!buildId) return turnOff(rt, "no build id");
-  if (deps.isPolicyBlocked()) turnOff(rt, "connector blocked", true);
   const identity = await withTimeout(deps.getIdentity(), deps.identityTimeoutMs);
   if (!identity?.tenantId || !identity.objectId || !identity.appId) {
     return turnOff(rt, "no identity");
@@ -385,11 +373,6 @@ const DEFAULT_DEPS: QueryCacheDeps = {
   now: () => Date.now(),
   sha256: defaultSha256,
   newStamp: () => crypto.randomUUID(),
-  isPolicyBlocked: isConnectorPolicyBlocked,
-  onPolicyBlocked: (listener) =>
-    subscribeConnectorPolicyBlock(() => {
-      if (isConnectorPolicyBlocked()) listener();
-    }),
   deleteAllStores,
   // console.info stays in the browser: console-capture forwards log, warn and
   // error to the parent frame, but not info.
@@ -436,7 +419,6 @@ export function startQueryCache(
       turnOff(rt, `error (${errorName(error)})`, true);
     }
   });
-  const offPolicy = rt.deps.onPolicyBlocked(() => turnOff(rt, "connector blocked", true));
   // A write the viewer is no longer allowed to make means they lost access too.
   const offMutations = client.getMutationCache().subscribe((event) => {
     try {
@@ -451,7 +433,6 @@ export function startQueryCache(
   });
   rt.unsubscribe = () => {
     offQueries();
-    offPolicy();
     offMutations();
   };
   return boot(rt, buildId)
